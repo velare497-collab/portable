@@ -1,0 +1,27 @@
+name: Portable Windows bundle
+on: [push, workflow_dispatch]
+jobs:
+  bundle:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build portable folder
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = 'dist\CarGames3D'
+          New-Item -ItemType Directory -Force "$out\python" | Out-Null
+          Invoke-WebRequest 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-embed-amd64.zip' -OutFile embed.zip
+          Expand-Archive embed.zip -DestinationPath "$out\python"
+          Set-Content "$out\python\python312._pth" -Value @('python312.zip', '.', '..\libs')
+          python -m pip install pygame --target "$out\libs" --only-binary=:all:
+          Copy-Item car_game.py, CarGames3D.bat, CarGames3D_debug.bat, README.md -Destination $out
+          Copy-Item assets -Destination "$out\assets" -Recurse
+          & "$out\python\python.exe" -c "import sys; sys.path.insert(0, r'$out\libs'); import pygame; print('pygame', pygame.version.ver)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CarGames3D-portable
+          path: dist/CarGames3D
